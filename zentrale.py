@@ -1,4 +1,4 @@
-"""Baut zentrale.html aus .claude/agents. Nach Änderungen an Agents neu ausführen: python3 zentrale.py"""
+"""Baut zentrale.html aus .claude/agents und projekte/. Nach Änderungen daran neu ausführen: python3 zentrale.py"""
 import json, pathlib, re
 
 root = pathlib.Path(__file__).parent
@@ -17,6 +17,15 @@ for f in sorted((root / ".claude/agents").glob("*.md")):
     agents.append({"name": m["name"], "info": m["description"], "model": m["model"],
                    "bereich": bereich.get(m["name"], "Sonstiges")})
 assert agents, "keine Agents gefunden"
+
+projekte = []
+for f in sorted((root / "projekte").glob("*.md")):
+    text = f.read_text(encoding="utf-8")
+    titel = re.search(r"^# (.+)$", text, re.M)[1]
+    team = re.search(r"^Agents: *(.+)$", text, re.M)[1]
+    unbekannt = set(team.split(", ")) - {a["name"] for a in agents}
+    assert not unbekannt, f"{f.name}: unbekannte Agents {unbekannt}"
+    projekte.append({"datei": f"projekte/{f.name}", "name": titel, "team": team})
 
 HTML = """<!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">
@@ -42,17 +51,22 @@ small{display:block;opacity:.65}
 <button id="cp">Auftrag kopieren</button><span id="st" role="status"></span>
 </div>
 <pre id="out" style="white-space:pre-wrap;opacity:.7"></pre>
+<h2>Projekte</h2><div class="g" id="proj"></div>
+<h2>Agents</h2>
 <div id="list"></div>
 <script>
 const AGENTS=__AGENTS__;
-let sel="";
+const PROJEKTE=__PROJEKTE__;
+let sel="",pro="";
 const $=i=>document.getElementById(i);
 function el(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
-function prompt_(){const t=$("t").value.trim();return t&&(sel?`Nutze den Agent ${sel}: ${t}`:`Wähle den passenden Agent und erledige: ${t}`)}
+function prompt_(){const t=$("t").value.trim();const p=PROJEKTE.find(p=>p.datei===pro);
+  return t&&((p?`Projekt ${p.name} (lies ${p.datei} und halte die Datei aktuell). `:"")+(sel?`Nutze den Agent ${sel}: ${t}`:`Wähle den passenden Agent und erledige: ${t}`))}
 function update(){
   const p=prompt_();$("out").textContent=p;$("st").textContent="";
   $("go").href="https://claude.ai/code?repo=Karll2-29/Repository&prompt="+encodeURIComponent(p);
   document.querySelectorAll("[data-a]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.a===sel));
+  document.querySelectorAll("[data-p]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.p===pro));
 }
 function card(name,label,info,parent){
   const b=el("button",label,parent);b.dataset.a=name;el("small",info,b);
@@ -63,16 +77,23 @@ for(const g of new Set(AGENTS.map(a=>a.bereich))){
   el("h2",g,$("list"));const d=el("div","",$("list"));d.className="g";
   for(const a of AGENTS.filter(a=>a.bereich===g))card(a.name,a.name,a.info+" · "+a.model,d);
 }
+for(const p of PROJEKTE){
+  const b=el("button",p.name,$("proj"));b.dataset.p=p.datei;el("small",p.team,b);
+  b.onclick=()=>{pro=pro===p.datei?"":p.datei;update()};
+}
 $("t").oninput=update;
 $("cp").onclick=async()=>{
   const p=prompt_();if(!p)return $("st").textContent="Erst einen Auftrag eingeben.";
   try{await navigator.clipboard.writeText(p);$("st").textContent="Kopiert."}catch{$("st").textContent="Bitte den Text unten markieren und kopieren."}
 };
-const start=d=>{$("t").value=d.t||"";sel=d.a||"";update()};
-window.claude?.hot?.snapshot(()=>({t:$("t").value,a:sel}));
+const start=d=>{$("t").value=d.t||"";sel=d.a||"";pro=d.p||"";update()};
+window.claude?.hot?.snapshot(()=>({t:$("t").value,a:sel,p:pro}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 </script></body></html>
 """
-daten = json.dumps(agents, ensure_ascii=False).replace("<", "\\u003c")
-(root / "zentrale.html").write_text(HTML.replace("__AGENTS__", daten), encoding="utf-8")
+def js(x):
+    return json.dumps(x, ensure_ascii=False).replace("<", "\\u003c")
+
+
+(root / "zentrale.html").write_text(HTML.replace("__AGENTS__", js(agents)).replace("__PROJEKTE__", js(projekte)), encoding="utf-8")
 print(len(agents), "Agents;", sum(a["bereich"] == "Sonstiges" for a in agents), "ohne Bereich")
