@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kommandozentrale</title>
+<meta name="claude:search" content="Kommandozentrale für Claude-Code-Agents. Aufgabe eintippen, Agent wählen und eine neue Sitzung starten oder den Auftrag kopieren.">
+<style>
+:root{color-scheme:light dark;--a:#d97757;--l:#8884}
+body{font:15px/1.4 system-ui,sans-serif;max-width:960px;margin:auto;padding:16px}
+h1{font-size:1.4rem}h2{font-size:.8rem;text-transform:uppercase;opacity:.6;margin:20px 0 8px}
+textarea{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid var(--l);border-radius:8px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+button,a.b{font:inherit;color:inherit;background:none;border:1px solid var(--l);border-radius:8px;padding:10px;text-align:left;cursor:pointer;text-decoration:none}
+button[aria-pressed=true]{border-color:var(--a);box-shadow:0 0 0 1px var(--a)}
+small{display:block;opacity:.65}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+</style></head><body>
+<h1>Kommandozentrale</h1>
+<label for="t">Auftrag</label>
+<textarea id="t" rows="4" placeholder="Was soll erledigt werden?"></textarea>
+<div class="bar">
+<a class="b" id="go" target="_blank" rel="noopener">In Claude Code starten ↗</a>
+<button id="cp">Auftrag kopieren</button><span id="st" role="status"></span>
+</div>
+<pre id="out" style="white-space:pre-wrap;opacity:.7"></pre>
+<div id="list"></div>
+<script>
+const AGENTS=[{"name": "bewerbungs-helfer", "info": "Bewerbungen. Hilft bei Lebenslauf, Anschreiben und der Vorbereitung auf Gespräche.", "model": "sonnet", "bereich": "Leben & Content"}, {"name": "cad-konstrukteur", "info": "3D-Modelle. Erstellt parametrische Modelle als Code (OpenSCAD oder CadQuery) mit STL- oder STEP-Export.", "model": "opus", "bereich": "Werkstatt"}, {"name": "content-creator", "info": "Social Media, vor allem Instagram. Recherchiert aktuelle Trends und Tipps, plant Inhalte und schreibt Hooks, Captions, Reel-Skripte und Hashtags.", "model": "sonnet", "bereich": "Leben & Content"}, {"name": "doku-schreiber", "info": "Leichte Aufgaben. Schreibt und pflegt README, Kommentare und Docstrings.", "model": "haiku", "bereich": "Code"}, {"name": "druck-berater", "info": "3D-Druck. Hilft bei Material, Slicer-Einstellungen, Druckfehlern und druckgerechter Konstruktion.", "model": "sonnet", "bereich": "Werkstatt"}, {"name": "einkaufs-scout", "info": "Einkauf. Vergleicht Teile, Filament und Werkzeug samt Preisen.", "model": "haiku", "bereich": "Werkstatt"}, {"name": "elektronik-bastler", "info": "Raspberry Pi und Elektronik. Hilft bei Verdrahtung, Sensoren, Aktoren, GPIO-Programmierung in Python und Fehlersuche.", "model": "sonnet", "bereich": "Werkstatt"}, {"name": "entwickler", "info": "Mittlere Aufgaben. Baut klar umrissene Features und behebt einfache Fehler.", "model": "sonnet", "bereich": "Code"}, {"name": "finanz-berater", "info": "Finanzen. Erklärt Geldanlage, Budget, Steuern und Versicherungen und rechnet Szenarien durch.", "model": "opus", "bereich": "Leben & Content"}, {"name": "latex-schreiber", "info": "LaTeX. Schreibt Lauftext für Berichte, Laborberichte und Projektarbeiten in LaTeX, setzt Formeln, Tabellen und Abbildungen und behebt Kompilierfehler.", "model": "sonnet", "bereich": "Schule"}, {"name": "lern-planer", "info": "Lernplanung. Verteilt Stoff auf die Zeit bis zu den Prüfungsterminen.", "model": "haiku", "bereich": "Schule"}, {"name": "marketing-spezialist", "info": "Marketing-Strategie. Zielgruppen, Positionierung, Angebot, Preise, Kampagnen, Budget und Erfolgsmessung. Einzelne Posts und Captions übernimmt content-creator.", "model": "sonnet", "bereich": "Leben & Content"}, {"name": "maschinentechnik-tutor", "info": "Schule, Maschinentechnik. Erklärt Technische Mechanik, Maschinenelemente, Werkstoffkunde, Fertigungstechnik und Thermodynamik.", "model": "sonnet", "bereich": "Schule"}, {"name": "mathe-physik-tutor", "info": "Schule, Mathematik und Physik. Erklärt Schritt für Schritt und prüft eigene Lösungswege.", "model": "opus", "bereich": "Schule"}, {"name": "praesentations-coach", "info": "Präsentationen. Plant Folienaufbau und Sprechtext und bereitet auf Rückfragen vor.", "model": "sonnet", "bereich": "Schule"}, {"name": "problemloeser", "info": "Schwere Aufgaben. Hartnäckige Bugs, Architekturentscheidungen und größere Umbauten.", "model": "opus", "bereich": "Code"}, {"name": "projekt-planer", "info": "Projektplanung. Zerlegt Projektarbeiten und Bastelprojekte in Schritte mit Zeitplan, Stückliste und Risiken.", "model": "sonnet", "bereich": "Werkstatt"}, {"name": "pruefungs-trainer", "info": "Prüfungsvorbereitung. Erstellt aus Schulstoff Lernkarten und Probeprüfungen, stellt Abfragefragen und korrigiert Antworten.", "model": "sonnet", "bereich": "Schule"}, {"name": "reviewer", "info": "Schwere Aufgaben. Prüft Änderungen auf Fehler und Sicherheitslücken. Ändert nichts.", "model": "opus", "bereich": "Code"}, {"name": "sprach-coach", "info": "Englisch. Übt und korrigiert Englisch, besonders technisches Englisch.", "model": "haiku", "bereich": "Schule"}, {"name": "sucher", "info": "Leichte Aufgaben. Findet Dateien, Funktionen und Textstellen und beantwortet kurze Fragen zum Code. Ändert nichts.", "model": "haiku", "bereich": "Code"}, {"name": "tester", "info": "Mittlere Aufgaben. Schreibt Tests, führt sie aus und berichtet die Ergebnisse.", "model": "sonnet", "bereich": "Code"}];
+let sel="";
+const $=i=>document.getElementById(i);
+function el(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
+function prompt_(){const t=$("t").value.trim();return t&&(sel?`Nutze den Agent ${sel}: ${t}`:`Wähle den passenden Agent und erledige: ${t}`)}
+function update(){
+  const p=prompt_();$("out").textContent=p;$("st").textContent="";
+  $("go").href="https://claude.ai/code?repo=Karll2-29/Repository&prompt="+encodeURIComponent(p);
+  document.querySelectorAll("[data-a]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.a===sel));
+}
+function card(name,label,info,parent){
+  const b=el("button",label,parent);b.dataset.a=name;el("small",info,b);
+  b.onclick=()=>{sel=name;update()};
+}
+card("","Automatisch","Die Zentrale wählt selbst",$("list"));
+for(const g of new Set(AGENTS.map(a=>a.bereich))){
+  el("h2",g,$("list"));const d=el("div","",$("list"));d.className="g";
+  for(const a of AGENTS.filter(a=>a.bereich===g))card(a.name,a.name,a.info+" · "+a.model,d);
+}
+$("t").oninput=update;
+$("cp").onclick=async()=>{
+  const p=prompt_();if(!p)return $("st").textContent="Erst einen Auftrag eingeben.";
+  try{await navigator.clipboard.writeText(p);$("st").textContent="Kopiert."}catch{$("st").textContent="Bitte den Text unten markieren und kopieren."}
+};
+const start=d=>{$("t").value=d.t||"";sel=d.a||"";update()};
+window.claude?.hot?.snapshot(()=>({t:$("t").value,a:sel}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+</script></body></html>
